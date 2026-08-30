@@ -166,17 +166,11 @@
         if (selectedSlot < state.count) state.colors[selectedSlot] = hex;
         $('selectedColorLabel').textContent = `${selectedSlot+1}文字目：${name}`;
 
+        // 1文字ずつモードでは、色を選んだだけでは次の文字へ進まない。
+        // ユーザーがSTEP6下部のボタンを押した時点で次の文字へ進む。
         if (state.mode === 'single' && singleAwaitingColor) {
           singleAwaitingColor = false;
-          const finishedSlot = selectedSlot;
           renderAll();
-          if (finishedSlot >= state.count - 1) {
-            showStep(7);
-          } else {
-            selectedSlot = finishedSlot + 1;
-            showStep(characterStepForSlot(selectedSlot));
-            setTimeout(() => openPicker(selectedSlot), 0);
-          }
           return;
         }
 
@@ -188,6 +182,16 @@
     const currentHex = state.colors[selectedSlot] || '#ffffff';
     const found = COLOR_DATA.find(x => x[1].toLowerCase() === currentHex.toLowerCase());
     $('selectedColorLabel').textContent = `${selectedSlot+1}文字目：${found ? found[0] : currentHex}`;
+
+    const step6Next = document.querySelector('.step-page[data-step="6"] [data-next]');
+    if (step6Next) {
+      if (state.mode === 'single') {
+        const isLast = selectedSlot >= state.count - 1;
+        step6Next.innerHTML = isLast ? '形状選択へ <span>→</span>' : '次の文字へ <span>→</span>';
+      } else {
+        step6Next.innerHTML = '次へ <span>→</span>';
+      }
+    }
   }
 
   function renderFinalCharacters() {
@@ -279,7 +283,26 @@
       return showStep(6);
     }
 
-    if (step === 6) return showStep(7);
+    if (step === 6) {
+      if (state.mode === 'single') {
+        // 文字を決定した直後で、まだその文字の色を選んでいない場合は進ませない。
+        if (singleAwaitingColor) {
+          showDialog('色を選択','現在の文字の色を選択してから、次へ進んでください。',[{label:'閉じる'}]);
+          return;
+        }
+
+        const finishedSlot = selectedSlot;
+        if (finishedSlot >= state.count - 1) {
+          return showStep(7);
+        }
+
+        selectedSlot = finishedSlot + 1;
+        showStep(characterStepForSlot(selectedSlot));
+        setTimeout(() => openPicker(selectedSlot), 0);
+        return;
+      }
+      return showStep(7);
+    }
   }
 
   function goPrevFromStep(step) {
